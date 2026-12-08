@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.codarini.ojeda.parcial1.R;
+import com.codarini.ojeda.parcial1.utils.MedicacionAlarmSheduler.MedicacionAlarmScheduler;
 import com.codarini.ojeda.parcial1.worker.MedicamentoReminderWorker;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.firebase.auth.FirebaseAuth;
@@ -68,6 +69,13 @@ public class AddMedicamentoBottomSheet extends BottomSheetDialogFragment {
             Toast.makeText(requireContext(), "Hora inválida. Usá HH:mm (ej 08:30)", Toast.LENGTH_SHORT).show();
             return;
         }
+        if (programadaMillis == -1L) {
+            Toast.makeText(requireContext(), "No podés programar un medicamento para una hora que ya pasó", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        // Deshabilitar botón para evitar múltiples clics
+        btnGuardar.setEnabled(false);
 
         Double conc = TextUtils.isEmpty(concS) ? null : Double.parseDouble(concS);
         Double dosis = TextUtils.isEmpty(dosisS) ? null : Double.parseDouble(dosisS);
@@ -92,14 +100,15 @@ public class AddMedicamentoBottomSheet extends BottomSheetDialogFragment {
                 .collection("medicaciones").document(docId)
                 .set(data)
                 .addOnSuccessListener(a -> {
-                    // Programar notificación
-                    MedicamentoReminderWorker.programar(requireContext(), uid, docId, programadaMillis, nombre);
+                    // Programar notificación con alarma EXACTA
+                    MedicacionAlarmScheduler.schedule(requireContext(), docId.hashCode(), hora, nombre, forma, uid, docId, programadaMillis);
                     Toast.makeText(requireContext(), "Guardado", Toast.LENGTH_SHORT).show();
                     dismiss();
                 })
-                .addOnFailureListener(e ->
-                        Toast.makeText(requireContext(), "Error al guardar", Toast.LENGTH_SHORT).show()
-                );
+                .addOnFailureListener(e -> {
+                    btnGuardar.setEnabled(true);
+                    Toast.makeText(requireContext(), "Error al guardar", Toast.LENGTH_SHORT).show();
+                });
     }
 
     private Long parseHoraDeHoyMillis(String hhmm) {
@@ -116,6 +125,12 @@ public class AddMedicamentoBottomSheet extends BottomSheetDialogFragment {
             c.set(Calendar.MINUTE, m);
             c.set(Calendar.SECOND, 0);
             c.set(Calendar.MILLISECOND, 0);
+
+            // Verificamos si la hora ingresada es menor a la hora actual del celular/emulador.
+            // Si es así, no permitimos crear el medicamento para el pasado (para hoy).
+            if (c.getTimeInMillis() <= System.currentTimeMillis()) {
+                return -1L; // Usamos -1 como bandera de "hora en el pasado"
+            }
 
             return c.getTimeInMillis();
         } catch (Exception ex) {

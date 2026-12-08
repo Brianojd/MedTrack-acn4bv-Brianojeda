@@ -11,13 +11,22 @@ import com.codarini.ojeda.parcial1.R;
 import com.codarini.ojeda.parcial1.model.MedicamentoItem;
 import java.util.ArrayList;
 import java.util.List;
+import android.app.AlertDialog;
+
 public class MedicamentosAdapter extends RecyclerView.Adapter<MedicamentosAdapter.VH> {
 
     private final Context context;
     private List<MedicamentoItem> items = new ArrayList<>();
+    private final OnItemLongClickListener longClickListener;
 
-    public MedicamentosAdapter(Context context) {
+    // Interfaz para manejar el borrado
+    public interface OnItemLongClickListener {
+        void onItemLongClick(MedicamentoItem medicamento);
+    }
+
+    public MedicamentosAdapter(Context context, OnItemLongClickListener listener) {
         this.context = context;
+        this.longClickListener = listener;
     }
 
     public void setItems(List<MedicamentoItem> nuevos) {
@@ -57,6 +66,21 @@ public class MedicamentosAdapter extends RecyclerView.Adapter<MedicamentosAdapte
         // evento mínimo
         h.itemView.setOnClickListener(v ->
                 Toast.makeText(context, "Medicamento: " + it.nombre, Toast.LENGTH_SHORT).show());
+
+        // Evento largo para borrar
+        h.itemView.setOnLongClickListener(v -> {
+            new AlertDialog.Builder(context)
+                    .setTitle("Borrar medicamento")
+                    .setMessage("¿Estás seguro de que quieres borrar " + it.nombre + "?")
+                    .setPositiveButton("Sí, borrar", (dialog, which) -> {
+                        if (longClickListener != null) {
+                            longClickListener.onItemLongClick(it);
+                        }
+                    })
+                    .setNegativeButton("Cancelar", null)
+                    .show();
+            return true;
+        });
     }
 
     @Override public int getItemCount() { return items.size(); }

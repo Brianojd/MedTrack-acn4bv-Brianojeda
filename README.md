@@ -1,78 +1,36 @@
-# 💊 MedTrack – Aplicación Mobile
+# MedTrack
 
-*Autores:* Agustín Codarini, Brian Ojeda  
-*Fecha:* 9 de Octubre de 2025  
+MedTrack es una aplicación móvil desarrollada en Android (Java) diseñada para ayudar a los usuarios a llevar un control de su salud y la toma de medicamentos.
 
----
+## Características Principales
 
-## 📱 Descripción general
-*MedTrack* es una aplicación Android desarrollada en *Java (Android Studio)* bajo el patrón *MVVM*.  
-Actualmente muestra una *vista unificada* con:
+1.  **Gestión de Perfil de Salud:**
+    *   Registro y autenticación de usuarios mediante **Firebase Auth**.
+    *   Cálculo automático de la **Edad** en base a la fecha de nacimiento.
+    *   Cálculo automático del **IMC (Índice de Masa Corporal)** basado en el peso y la altura.
+    *   Interfaz visual dinámica (Caras felices/tristes y colores) que refleja la categoría de salud (Bajo peso, Normal, Sobrepeso, Obesidad).
 
-1. 📋 Un *listado de medicamentos* pendientes o próximos a tomar.  
-2. ❤ Un *resumen visual del estado de salud* del usuario.
+2.  **Seguimiento de Medicamentos:**
+    *   Permite al usuario agregar medicamentos (nombre, dosis, concentración y hora).
+    *   Lista visual de medicamentos pendientes del día, ordenada cronológicamente.
+    *   Sistema de notificaciones usando **AlarmManager exacto** para alertar al usuario en el momento exacto en que debe tomar la medicación.
+    *   Posibilidad de eliminar medicamentos agendados manteniendo presionado sobre ellos (Long Click).
+    *   Una vez que suena la alarma, el medicamento se marca como tomado y desaparece de la lista de pendientes.
 
-El objetivo del proyecto es construir un sistema simple y confiable para *registrar y seguir la medicación diaria*, junto con métricas básicas de salud personal.
+## Tecnologías y Arquitectura
 
----
+*   **Lenguaje:** Java 17+
+*   **Patrón de Arquitectura:** MVVM (Model-View-ViewModel) + Repositories.
+*   **Base de Datos y Backend:** Firebase Firestore (Base de datos en tiempo real) y Firebase Authentication.
+*   **Componentes de Android Jetpack:**
+    *   `LiveData` y `ViewModel` para la gestión reactiva de la UI.
+    *   `RecyclerView` para el listado de medicamentos.
+    *   `NestedScrollView` para interfaces adaptables.
+*   **Manejo de Tareas en Segundo Plano:** `AlarmManager` (Exact Alarms) y `BroadcastReceiver`.
 
-## 🧠 Qué muestra la versión actual
+## Requisitos de Ejecución
 
-### 🩺 Módulo de Medicamentos
-- Lista de medicamentos cargados (mock de prueba).  
-- Cada uno aparece como *tarjeta (CardView)* con:
-  - Nombre del medicamento  
-  - Dosis o forma de administración  
-  - Indicaciones breves  
-  - Hora programada  
-
-El botón *“+” (FloatingActionButton)* permite agregar ejemplos de prueba:
-- Primer clic ➜ agrega “Ejemplo A”.  
-- Segundo clic ➜ agrega “Ejemplo B” y muestra un mensaje informativo.
-
----
-
-### ❤ Módulo de Estado de Salud
-Debajo del listado aparece un *bloque informativo* con tarjetas que resumen los datos del usuario:
-
-| Indicador | Ejemplo |
-|------------|----------|
-| 🧍 Edad | 23 años |
-| 📏 Altura | 172 cm |
-| ⚖ Peso | 68 kg |
-| 📊 IMC | 21.8 (Normal) |
-
-Además, se incluye una *tabla de referencia de IMC*, para que el usuario pueda interpretar su estado corporal.
-
----
-
-## ⚙ Tecnologías y estructura
-
-- *Lenguaje:* Java  
-- *Arquitectura:* MVVM  
-- *Componentes UI:*  
-  - RecyclerView  
-  - CardView  
-  - FloatingActionButton  
-  - ConstraintLayout / NestedScrollView  
-- *Reactive data:* LiveData + ViewModel  
-- *Diseño visual:* Material Design  
-
----
-
-
-
-## 🚀 Próximos pasos
-- Guardar los medicamentos de forma persistente.  
-- Mostrar métricas de salud dinámicas.  
-- Agregar navegación entre secciones (historial, perfil, métricas).  
-
----
-
-## 📄 Repositorio del proyecto
-🔗 [github.com/Brianojd/parcial-1-am-acn4bv-codarini-ojeda](https://github.com/Brianojd/parcial-1-pd-acn4bv-codarini-ojeda)
-
----
-
-> 🧩 Esta versión del sistema es una *demo funcional* del MVP:  
-> muestra el listado de medicamentos y el estado de salud en una sola pantalla, priorizando la claridad visual y la experiencia del usuario.
+*   **Android Studio:** Jellyfish o superior.
+*   **Gradle JDK:** Java 17 o Java 21 (Configurable en *Settings -> Build Tools -> Gradle -> Gradle JDK*).
+*   **Conexión a Internet:** Requerido para la autenticación y base de datos en Firebase.
+*   **Permisos en el Dispositivo:** La aplicación solicitará permisos de Notificaciones Push (`POST_NOTIFICATIONS`) y Alarmas Exactas (`SCHEDULE_EXACT_ALARM`) para su correcto funcionamiento.

@@ -68,6 +68,14 @@ public class HomeActivity extends AppCompatActivity {
         // -----------------------------
         // Conectando el Fab con el Fragment
         // -----------------------------
+        fabAgregar = findViewById(R.id.fab_agregar);
+        fabAgregar.setOnClickListener(v -> {
+            MedicamentosFragment fragment = (MedicamentosFragment) getSupportFragmentManager()
+                    .findFragmentById(R.id.fragment_medicamentos_container);
+            if (fragment != null) {
+                fragment.onAgregarMedicamento();
+            }
+        });
 
 
 

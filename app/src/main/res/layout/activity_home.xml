@@ -5,35 +5,51 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
+    <!-- Usamos un ScrollView para que TODO el contenido sea deslizable si la pantalla es pequeña -->
+    <!-- Agregamos android:fillViewport="true" y NestedScrollView para manejar bien la lista de adentro -->
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true">
 
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
 
-    <!-- ========================= -->
-    <!-- FRAGMENT MEDICAMENTOS -->
-    <!-- ========================= -->
-    <androidx.fragment.app.FragmentContainerView
-        android:id="@+id/fragment_medicamentos_container"
-        android:name="com.codarini.ojeda.parcial1.ui.medicamentos.MedicamentosFragment"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_marginTop="8dp"
-        app:layout_constraintBottom_toTopOf="@id/include_resumen_salud"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"/>
+            <!-- ========================= -->
+            <!-- RESUMEN SALUD -->
+            <!-- ========================= -->
+            <include
+                android:id="@+id/include_resumen_salud"
+                layout="@layout/view_resumen_salud"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"/>
 
-    <!-- ========================= -->
-    <!-- RESUMEN SALUD -->
-    <!-- ========================= -->
-    <include
-        android:id="@+id/include_resumen_salud"
-        layout="@layout/view_resumen_salud"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"/>
+            <!-- ========================= -->
+            <!-- FRAGMENT MEDICAMENTOS -->
+            <!-- ========================= -->
+            <!-- Cambiamos el height a wrap_content y quitamos constraints inferiores para que fluya -->
+            <androidx.fragment.app.FragmentContainerView
+                android:id="@+id/fragment_medicamentos_container"
+                android:name="com.codarini.ojeda.parcial1.ui.medicamentos.MedicamentosFragment"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="80dp"
+                app:layout_constraintTop_toBottomOf="@id/include_resumen_salud"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"/>
 
-    <!-- FAB
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- FAB -->
+    <!-- Mantenemos el FAB fuera del ScrollView para que flote fijo abajo a la derecha -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab_agregar"
         android:layout_width="wrap_content"
@@ -44,7 +60,5 @@
         app:tint="@android:color/white"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"/>
-
-        -->
 
 </androidx.constraintlayout.widget.ConstraintLayout>

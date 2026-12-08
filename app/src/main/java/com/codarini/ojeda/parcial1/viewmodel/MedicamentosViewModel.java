@@ -22,4 +22,9 @@ public class MedicamentosViewModel extends ViewModel {
     public void escucharPendientesDeHoy(String uid) {
         repo.escucharPendientesDeHoy(uid, items -> _medicamentos.setValue(items));
     }
+    
+    // Nuevo método para borrar
+    public void borrarMedicamento(String uid, String medicamentoId) {
+        repo.borrarMedicamento(uid, medicamentoId);
+    }
 }

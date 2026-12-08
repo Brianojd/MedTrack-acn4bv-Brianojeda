@@ -44,10 +44,16 @@ public class MedicamentosFragment extends Fragment  implements  MedicamentosActi
 
 
         rv.setLayoutManager(new LinearLayoutManager(requireContext()));
-        adapter = new MedicamentosAdapter(requireContext());
-        rv.setAdapter(adapter);
-
+        
         vm = new ViewModelProvider(this).get(MedicamentosViewModel.class);
+        String uid = FirebaseAuth.getInstance().getCurrentUser().getUid();
+
+        adapter = new MedicamentosAdapter(requireContext(), medicamento -> {
+            // Acción al mantener presionado (borrar)
+            vm.borrarMedicamento(uid, medicamento.id);
+            Toast.makeText(requireContext(), "Medicamento borrado", Toast.LENGTH_SHORT).show();
+        });
+        rv.setAdapter(adapter);
 
         vm.medicamentos.observe(getViewLifecycleOwner(), items -> {
             adapter.setItems(items);
@@ -57,7 +63,6 @@ public class MedicamentosFragment extends Fragment  implements  MedicamentosActi
             rv.setVisibility(empty ? View.GONE : View.VISIBLE);
         });
 
-        String uid = FirebaseAuth.getInstance().getCurrentUser().getUid();
         vm.escucharPendientesDeHoy(uid);
     }
 

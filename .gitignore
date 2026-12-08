@@ -1,15 +1,34 @@
-*.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+# Build artifacts
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+/build/
+app/build/
+/captures/
+
+# Local configuration file (sdk path, etc)
 local.properties
+
+# Gradle
+.gradle/
+
+# IntelliJ / Android Studio
+/.idea/
+*.iml
+*.iws
+
+# OS specific files
+.DS_Store
+Thumbs.db
+
+# C/C++ build artifacts
+.externalNativeBuild/
+.cxx/
+
+# Archivos residuales de IA (Gemini / Artifacts)
+.artifacts/
+*.artifact.md
+*.md
+!README.md

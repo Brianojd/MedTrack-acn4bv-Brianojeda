@@ -33,11 +33,13 @@ public class MedicacionAlarmScheduler {
         return c;
     }
 
-    private static PendingIntent buildPI(Context ctx, int notifId, String title, String body) {
+    private static PendingIntent buildPI(Context ctx, int notifId, String title, String body, String uid, String docId) {
         Intent i = new Intent(ctx, MedicacionReceiver.class);
         i.putExtra(MedicacionReceiver.EXTRA_ID, notifId);
         i.putExtra(MedicacionReceiver.EXTRA_TITLE, title);
         i.putExtra(MedicacionReceiver.EXTRA_BODY, body);
+        i.putExtra(MedicacionReceiver.EXTRA_UID, uid);
+        i.putExtra(MedicacionReceiver.EXTRA_DOC_ID, docId);
 
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -48,7 +50,7 @@ public class MedicacionAlarmScheduler {
         return PendingIntent.getBroadcast(ctx, notifId, i, flags);
     }
 
-    public static void schedule(Context ctx, int notifId, String horaHHmm, String nombreMed, String extraInfo) {
+    public static void schedule(Context ctx, int notifId, String horaHHmm, String nombreMed, String extraInfo, String uid, String docId, long timeInMillis) {
         NotificationUtils.createChannel(ctx);
 
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
@@ -58,14 +60,13 @@ public class MedicacionAlarmScheduler {
         String body = String.format(Locale.getDefault(),
                 "%s %s", nombreMed, (extraInfo != null ? ("- " + extraInfo) : "")).trim();
 
-        PendingIntent pi = buildPI(ctx, notifId, title, body);
-        Calendar when = nextTrigger(horaHHmm);
+        PendingIntent pi = buildPI(ctx, notifId, title, body, uid, docId);
 
         // Exacto (si el celu está en Doze, esto igual intenta ser exacto)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when.getTimeInMillis(), pi);
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timeInMillis, pi);
         } else {
-            am.setExact(AlarmManager.RTC_WAKEUP, when.getTimeInMillis(), pi);
+            am.setExact(AlarmManager.RTC_WAKEUP, timeInMillis, pi);
         }
     }
 
@@ -73,7 +74,7 @@ public class MedicacionAlarmScheduler {
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
 
-        PendingIntent pi = buildPI(ctx, notifId, "x", "x");
+        PendingIntent pi = buildPI(ctx, notifId, "x", "x", "", "");
         am.cancel(pi);
     }
 }

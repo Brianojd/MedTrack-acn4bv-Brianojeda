@@ -14,18 +14,17 @@ public class MedicacionRepository {
     }
 
     public void escucharPendientesDeHoy(String uid, MedicamentosCallback cb) {
-        long start = DateUtils.startOfTodayMillis();
-        long end   = DateUtils.endOfTodayMillis();
-
+        // En lugar de usar rangos de fechas (lo que requiere índices compuestos en Firebase),
+        // pedimos todos los pendientes y ordenamos por hora.
         FirebaseFirestore.getInstance()
                 .collection("usuarios").document(uid)
                 .collection("medicaciones")
                 .whereEqualTo("pendiente", true)
-                .whereGreaterThanOrEqualTo("programadaParaMillis", start)
-                .whereLessThan("programadaParaMillis", end)
-                .orderBy("programadaParaMillis")
+                // ELIMINAMOS el orderBy de Firestore porque exige un Índice Compuesto que no tenemos creado en la consola.
                 .addSnapshotListener((snap, e) -> {
-                    if (e != null || snap == null) return;
+                    if (e != null || snap == null) {
+                        return;
+                    }
 
                     List<MedicamentoItem> list = new ArrayList<>();
                     for (DocumentSnapshot d : snap.getDocuments()) {
@@ -35,7 +34,23 @@ public class MedicacionRepository {
                             list.add(m);
                         }
                     }
+                    
+                    // Ordenamos la lista localmente en lugar de pedírselo a Firestore
+                    list.sort((m1, m2) -> {
+                        if (m1.programadaParaMillis == null) return 1;
+                        if (m2.programadaParaMillis == null) return -1;
+                        return m1.programadaParaMillis.compareTo(m2.programadaParaMillis);
+                    });
+
                     cb.onResult(list);
                 });
+    }
+
+    // Nuevo método para borrar el medicamento
+    public void borrarMedicamento(String uid, String medicamentoId) {
+        FirebaseFirestore.getInstance()
+                .collection("usuarios").document(uid)
+                .collection("medicaciones").document(medicamentoId)
+                .delete();
     }
 }
