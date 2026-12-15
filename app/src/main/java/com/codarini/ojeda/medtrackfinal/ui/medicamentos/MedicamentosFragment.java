@@ -1,5 +1,6 @@
 package com.codarini.ojeda.medtrackfinal.ui.medicamentos;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -15,14 +16,15 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.codarini.ojeda.medtrackfinal.R;
+import com.codarini.ojeda.medtrackfinal.data.MedicacionRepository;
+import com.codarini.ojeda.medtrackfinal.utils.MedicacionAlarmSheduler.MedicacionAlarmScheduler;
 import com.codarini.ojeda.medtrackfinal.viewmodel.MedicamentosViewModel;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
-public class MedicamentosFragment extends Fragment  implements  MedicamentosActions{
+public class MedicamentosFragment extends Fragment implements MedicamentosActions {
 
     private MedicamentosViewModel vm;
-    private TextView tvEmpty;
-
     private MedicamentosAdapter adapter;
 
     @Nullable
@@ -31,7 +33,6 @@ public class MedicamentosFragment extends Fragment  implements  MedicamentosActi
                              @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
         return inflater.inflate(R.layout.fragment_medicamentos, container, false);
-
     }
 
     @Override
@@ -41,17 +42,30 @@ public class MedicamentosFragment extends Fragment  implements  MedicamentosActi
         RecyclerView rv = view.findViewById(R.id.rv_medicamentos);
         TextView tvEmpty = view.findViewById(R.id.tv_empty);
 
-
-
         rv.setLayoutManager(new LinearLayoutManager(requireContext()));
-        
+
         vm = new ViewModelProvider(this).get(MedicamentosViewModel.class);
-        String uid = FirebaseAuth.getInstance().getCurrentUser().getUid();
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        if (currentUser == null) {
+            return;
+        }
+        String uid = currentUser.getUid();
 
         adapter = new MedicamentosAdapter(requireContext(), medicamento -> {
-            // Acción al mantener presionado (borrar)
-            vm.borrarMedicamento(uid, medicamento.id);
-            Toast.makeText(requireContext(), "Medicamento borrado", Toast.LENGTH_SHORT).show();
+            if (medicamento == null || medicamento.id == null) return;
+            Context appCtx = requireContext().getApplicationContext();
+            vm.borrarMedicamento(uid, medicamento.id, new MedicacionRepository.DeleteCallback() {
+                @Override
+                public void onSuccess() {
+                    MedicacionAlarmScheduler.cancel(appCtx, medicamento.id.hashCode());
+                    Toast.makeText(appCtx, "Medicamento borrado", Toast.LENGTH_SHORT).show();
+                }
+
+                @Override
+                public void onError(String message) {
+                    Toast.makeText(appCtx, message, Toast.LENGTH_SHORT).show();
+                }
+            });
         });
         rv.setAdapter(adapter);
 
@@ -63,12 +77,18 @@ public class MedicamentosFragment extends Fragment  implements  MedicamentosActi
             rv.setVisibility(empty ? View.GONE : View.VISIBLE);
         });
 
+        vm.error.observe(getViewLifecycleOwner(), errorMsg -> {
+            if (errorMsg != null && !errorMsg.isEmpty() && getContext() != null) {
+                Toast.makeText(getContext(), errorMsg, Toast.LENGTH_SHORT).show();
+            }
+        });
+
         vm.escucharPendientesDeHoy(uid);
     }
 
     @Override
     public void onAgregarMedicamento() {
-
-      new AddMedicamentoBottomSheet().show(getParentFragmentManager(),"addMe");
+        if (!isAdded()) return;
+        new AddMedicamentoBottomSheet().show(getParentFragmentManager(), "addMe");
     }
 }

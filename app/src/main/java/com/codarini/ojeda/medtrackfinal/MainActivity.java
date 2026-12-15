@@ -33,8 +33,9 @@ public class MainActivity extends AppCompatActivity {
 
         db.collection("usuarios").document(uid).get()
                 .addOnSuccessListener(doc -> {
+                    if (isFinishing() || isDestroyed()) return;
 
-                    if (!doc.exists()) {
+                    if (doc == null || !doc.exists()) {
                         FirebaseAuth.getInstance().signOut();
                         startActivity(new Intent(this, LoginActivity.class));
                         finish();
@@ -50,6 +51,7 @@ public class MainActivity extends AppCompatActivity {
                     finish();
                 })
                 .addOnFailureListener(e -> {
+                    if (isFinishing() || isDestroyed()) return;
                     FirebaseAuth.getInstance().signOut();
                     startActivity(new Intent(this, LoginActivity.class));
                     finish();

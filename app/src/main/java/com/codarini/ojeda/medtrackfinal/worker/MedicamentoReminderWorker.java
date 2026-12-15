@@ -39,23 +39,24 @@ public class MedicamentoReminderWorker extends Worker {
 
         if (uid == null || docId == null) return Result.failure();
 
-        // Notificación
-        var notif = NotificationUtils.build(getApplicationContext(),
-                "Hora de tomar medicación",
-                nombre != null ? nombre : "Tenés una medicación pendiente"
-        ).build();
+        NotificationUtils.createChannel(getApplicationContext());
 
         if (ActivityCompat.checkSelfPermission(
                 getApplicationContext(),
                 Manifest.permission.POST_NOTIFICATIONS
-        ) != PackageManager.PERMISSION_GRANTED) {
-            return Result.failure();
+        ) == PackageManager.PERMISSION_GRANTED) {
+            try {
+                var notif = NotificationUtils.build(getApplicationContext(),
+                        "Hora de tomar medicación",
+                        nombre != null ? nombre : "Tenés una medicación pendiente"
+                ).build();
+
+                NotificationManagerCompat.from(getApplicationContext())
+                        .notify(docId.hashCode(), notif);
+            } catch (SecurityException ignored) {
+            }
         }
 
-        NotificationManagerCompat.from(getApplicationContext())
-                .notify(docId.hashCode(), notif);
-
-        // Marcar como no pendiente (esto hace que tu listener lo saque)
         Map<String, Object> upd = new HashMap<>();
         upd.put("pendiente", false);
 

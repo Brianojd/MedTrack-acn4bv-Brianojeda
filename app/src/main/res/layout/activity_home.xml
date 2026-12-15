@@ -5,8 +5,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Usamos un ScrollView para que TODO el contenido sea deslizable si la pantalla es pequeña -->
-    <!-- Agregamos android:fillViewport="true" y NestedScrollView para manejar bien la lista de adentro -->
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -16,9 +14,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
-            <!-- ========================= -->
-            <!-- RESUMEN SALUD -->
-            <!-- ========================= -->
             <include
                 android:id="@+id/include_resumen_salud"
                 layout="@layout/view_resumen_salud"
@@ -29,10 +24,6 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"/>
 
-            <!-- ========================= -->
-            <!-- FRAGMENT MEDICAMENTOS -->
-            <!-- ========================= -->
-            <!-- Cambiamos el height a wrap_content y quitamos constraints inferiores para que fluya -->
             <androidx.fragment.app.FragmentContainerView
                 android:id="@+id/fragment_medicamentos_container"
                 android:name="com.codarini.ojeda.medtrackfinal.ui.medicamentos.MedicamentosFragment"
@@ -48,8 +39,6 @@
         </androidx.constraintlayout.widget.ConstraintLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <!-- FAB -->
-    <!-- Mantenemos el FAB fuera del ScrollView para que flote fijo abajo a la derecha -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab_agregar"
         android:layout_width="wrap_content"

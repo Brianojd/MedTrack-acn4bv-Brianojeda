@@ -1,40 +1,58 @@
 package com.codarini.ojeda.medtrackfinal.data;
 
-import java.util.ArrayList;
-import java.util.List;
+import android.util.Log;
+
 import com.codarini.ojeda.medtrackfinal.model.MedicamentoItem;
+import com.codarini.ojeda.medtrackfinal.utils.FirebaseErrorMapper;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class MedicacionRepository {
 
+    private static final String TAG = "MedicacionRepository";
+
     public interface MedicamentosCallback {
         void onResult(List<MedicamentoItem> items);
+        void onError(String message);
     }
 
-    public void escucharPendientesDeHoy(String uid, MedicamentosCallback cb) {
-        // En lugar de usar rangos de fechas (lo que requiere índices compuestos en Firebase),
-        // pedimos todos los pendientes y ordenamos por hora.
-        FirebaseFirestore.getInstance()
+    public interface DeleteCallback {
+        void onSuccess();
+        void onError(String message);
+    }
+
+    public ListenerRegistration escucharPendientesDeHoy(String uid, MedicamentosCallback cb) {
+        return FirebaseFirestore.getInstance()
                 .collection("usuarios").document(uid)
                 .collection("medicaciones")
                 .whereEqualTo("pendiente", true)
-                // ELIMINAMOS el orderBy de Firestore porque exige un Índice Compuesto que no tenemos creado en la consola.
                 .addSnapshotListener((snap, e) -> {
-                    if (e != null || snap == null) {
+                    if (e != null) {
+                        Log.e(TAG, "Error escuchando medicaciones", e);
+                        cb.onError(FirebaseErrorMapper.mapFirestoreError(e, "Error al cargar los medicamentos"));
+                        return;
+                    }
+                    if (snap == null) {
                         return;
                     }
 
                     List<MedicamentoItem> list = new ArrayList<>();
                     for (DocumentSnapshot d : snap.getDocuments()) {
-                        MedicamentoItem m = d.toObject(MedicamentoItem.class);
-                        if (m != null) {
-                            m.id = d.getId();
-                            list.add(m);
+                        try {
+                            MedicamentoItem m = d.toObject(MedicamentoItem.class);
+                            if (m != null) {
+                                m.id = d.getId();
+                                list.add(m);
+                            }
+                        } catch (Exception ex) {
+                            Log.e(TAG, "Documento de medicamento inválido: " + d.getId(), ex);
                         }
                     }
-                    
-                    // Ordenamos la lista localmente en lugar de pedírselo a Firestore
+
                     list.sort((m1, m2) -> {
                         if (m1.programadaParaMillis == null) return 1;
                         if (m2.programadaParaMillis == null) return -1;
@@ -45,11 +63,23 @@ public class MedicacionRepository {
                 });
     }
 
-    // Nuevo método para borrar el medicamento
-    public void borrarMedicamento(String uid, String medicamentoId) {
+    public void borrarMedicamento(String uid, String medicamentoId, DeleteCallback cb) {
+        if (uid == null || medicamentoId == null) {
+            if (cb != null) cb.onError("No se pudo identificar el medicamento.");
+            return;
+        }
         FirebaseFirestore.getInstance()
                 .collection("usuarios").document(uid)
                 .collection("medicaciones").document(medicamentoId)
-                .delete();
+                .delete()
+                .addOnSuccessListener(aVoid -> {
+                    if (cb != null) cb.onSuccess();
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error borrando medicamento", e);
+                    if (cb != null) {
+                        cb.onError(FirebaseErrorMapper.mapFirestoreError(e, "Error al borrar el medicamento"));
+                    }
+                });
     }
 }

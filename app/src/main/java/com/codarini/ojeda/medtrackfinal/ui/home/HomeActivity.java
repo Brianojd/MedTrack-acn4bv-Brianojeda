@@ -1,35 +1,36 @@
 package com.codarini.ojeda.medtrackfinal.ui.home;
 
-import android.Manifest;
-import android.content.pm.PackageManager;
-import android.os.Build;
+import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.codarini.ojeda.medtrackfinal.R;
 import com.codarini.ojeda.medtrackfinal.model.Usuario;
-
+import com.codarini.ojeda.medtrackfinal.ui.login.LoginActivity;
 import com.codarini.ojeda.medtrackfinal.ui.medicamentos.MedicamentosFragment;
+import com.codarini.ojeda.medtrackfinal.ui.register.CompletarPerfilActivity;
 import com.codarini.ojeda.medtrackfinal.utils.EdadUtils.EdadUtils;
+import com.codarini.ojeda.medtrackfinal.utils.FirebaseErrorMapper;
 import com.codarini.ojeda.medtrackfinal.utils.ImcUtils.ImcUtils;
 import com.codarini.ojeda.medtrackfinal.viewmodel.UserViewModel;
-import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FirebaseFirestore;
+
+import java.util.Locale;
 
 public class HomeActivity extends AppCompatActivity {
 
-    // ---- Layout principal
-    private TextView tvHeader;
+    private static final String TAG = "HomeActivity";
 
     private FloatingActionButton fabAgregar;
 
@@ -40,7 +41,6 @@ public class HomeActivity extends AppCompatActivity {
     private TextView tvImc;
     private ImageView ivFace;
 
-
     private TextView tvCategoria;
     private LinearLayout rowMuyExtrema;
     private LinearLayout rowExtrema;
@@ -48,20 +48,12 @@ public class HomeActivity extends AppCompatActivity {
     private LinearLayout rowNormal;
     private LinearLayout rowSobrepeso;
     private LinearLayout rowOb1;
-    private static final int REQ_NOTIF = 100;
     private UserViewModel userViewModel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_home);
-        pedirPermisoNotificaciones();
-        //UserTopBarHelper.setup(this);
-        // -----------------------------
-        // Bind layout principal
-        // -----------------------------
-        tvHeader = findViewById(R.id.tv_header);
-
 
         // -----------------------------
         // Conectando el Fab con el Fragment
@@ -75,20 +67,20 @@ public class HomeActivity extends AppCompatActivity {
             }
         });
 
-
-
         // -----------------------------
         // Bind include: view_resumen_salud
         // -----------------------------
         View resumenSalud = findViewById(R.id.include_resumen_salud);
-        ivFace = resumenSalud.findViewById(R.id.iv_face);
-        if (ivFace == null) {
-            Log.e("HomeActivity", "ivFace es NULL. Revisar include y id");
+        if (resumenSalud == null) {
+            Log.e(TAG, "include_resumen_salud es NULL. Revisar activity_home.xml");
             return;
         }
 
-
-
+        ivFace = resumenSalud.findViewById(R.id.iv_face);
+        if (ivFace == null) {
+            Log.e(TAG, "ivFace es NULL. Revisar include y id");
+            return;
+        }
 
         tvEdad = resumenSalud.findViewById(R.id.tv_edad);
         tvAltura = resumenSalud.findViewById(R.id.tv_altura);
@@ -96,15 +88,12 @@ public class HomeActivity extends AppCompatActivity {
         tvImc = resumenSalud.findViewById(R.id.tv_imc);
         tvCategoria = resumenSalud.findViewById(R.id.tv_categoria);
 
-
         rowMuyExtrema = resumenSalud.findViewById(R.id.row_delgadez_muy_extrema);
         rowExtrema    = resumenSalud.findViewById(R.id.row_delgadez_extrema);
         rowDelgadez   = resumenSalud.findViewById(R.id.row_delgadez);
         rowNormal     = resumenSalud.findViewById(R.id.row_normal);
         rowSobrepeso  = resumenSalud.findViewById(R.id.row_sobrepeso);
         rowOb1        = resumenSalud.findViewById(R.id.row_obesidad_1);
-
-
 
         // -----------------------------
         // ViewModel
@@ -114,41 +103,72 @@ public class HomeActivity extends AppCompatActivity {
         cargarUsuario();
         observarUsuario();
     }
+
     private void clearRows(LinearLayout... rows) {
         for (LinearLayout row : rows) {
-            row.setBackground(null);
+            if (row != null) {
+                row.setBackground(null);
+            }
         }
     }
+
     private void highlightRow(LinearLayout row) {
-        row.setBackgroundResource(android.R.color.darker_gray);
+        if (row != null) {
+            row.setBackgroundResource(android.R.color.darker_gray);
+        }
     }
 
     private void cargarUsuario() {
-        String uid = FirebaseAuth.getInstance().getCurrentUser().getUid();
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        if (currentUser == null) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
+
+        String uid = currentUser.getUid();
 
         FirebaseFirestore.getInstance()
                 .collection("usuarios")
                 .document(uid)
                 .get()
                 .addOnSuccessListener(doc -> {
+                    if (isFinishing() || isDestroyed()) return;
+
+                    if (doc == null || !doc.exists()) {
+                        Toast.makeText(this, "No se encontraron los datos del perfil", Toast.LENGTH_SHORT).show();
+                        FirebaseAuth.getInstance().signOut();
+                        startActivity(new Intent(this, LoginActivity.class));
+                        finish();
+                        return;
+                    }
+
                     Usuario usuario = doc.toObject(Usuario.class);
+                    if (usuario == null) {
+                        Toast.makeText(this, "Error al leer los datos del perfil", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    if (!usuario.isActivo()
+                            || usuario.getFecha_nacimiento() == null
+                            || usuario.getAltura_cm() <= 0
+                            || usuario.getPeso() <= 0) {
+                        startActivity(new Intent(this, CompletarPerfilActivity.class));
+                        finish();
+                        return;
+                    }
+
                     userViewModel.setUsuario(usuario);
+                })
+                .addOnFailureListener(e -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    Log.e(TAG, "Error al cargar usuario", e);
+                    Toast.makeText(this,
+                            FirebaseErrorMapper.mapFirestoreError(e, "Error al cargar tu perfil"),
+                            Toast.LENGTH_SHORT).show();
                 });
     }
-    private void pedirPermisoNotificaciones() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
 
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                == PackageManager.PERMISSION_GRANTED) {
-            return;
-        }
-
-        ActivityCompat.requestPermissions(
-                this,
-                new String[]{Manifest.permission.POST_NOTIFICATIONS},
-                REQ_NOTIF
-        );
-    }
     private void aplicarEstadoImc(
             double imc,
             ImageView ivFace,
@@ -158,11 +178,22 @@ public class HomeActivity extends AppCompatActivity {
     ) {
         clearRows(rows);
 
-        if (imc <= 16.9) {
+        if (imc <= 0 || Double.isNaN(imc) || Double.isInfinite(imc)) {
+            ivFace.setImageResource(R.drawable.ic_face_neutral);
+            return;
+        }
+
+        if (imc <= 15.9) {
             ivFace.setImageResource(R.drawable.ic_face_sad);
             tvImc.setTextColor(getColor(R.color.red_danger));
             tvCategoria.setTextColor(getColor(R.color.red_danger));
-            highlightRow(rows[0]); // muy extrema / extrema
+            highlightRow(rows[0]); // delgadez muy extrema
+        }
+        else if (imc <= 16.9) {
+            ivFace.setImageResource(R.drawable.ic_face_sad);
+            tvImc.setTextColor(getColor(R.color.red_danger));
+            tvCategoria.setTextColor(getColor(R.color.red_danger));
+            highlightRow(rows[1]); // delgadez extrema
         }
         else if (imc <= 18.4) {
             ivFace.setImageResource(R.drawable.ic_face_neutral);
@@ -186,7 +217,7 @@ public class HomeActivity extends AppCompatActivity {
             ivFace.setImageResource(R.drawable.ic_face_sad);
             tvImc.setTextColor(getColor(R.color.red_danger));
             tvCategoria.setTextColor(getColor(R.color.red_danger));
-            highlightRow(rows[5]); // obesidad I
+            highlightRow(rows[5]); // obesidad I+
         }
     }
 
@@ -197,11 +228,17 @@ public class HomeActivity extends AppCompatActivity {
             int edad = EdadUtils.calcular(usuario.getFecha_nacimiento());
             double imc = ImcUtils.calcular(usuario.getPeso(), usuario.getAltura_cm());
 
-            tvEdad.setText(String.valueOf(edad));
-            tvAltura.setText(usuario.getAltura_cm() + " cm");
-            tvPeso.setText(usuario.getPeso() + " kg");
-            tvImc.setText(String.format("%.1f", imc));
-            tvCategoria.setText(ImcUtils.categoria(imc));
+            tvEdad.setText(edad >= 0 ? String.valueOf(edad) : "--");
+            tvAltura.setText(usuario.getAltura_cm() > 0 ? (usuario.getAltura_cm() + " cm") : "--");
+            tvPeso.setText(usuario.getPeso() > 0 ? (usuario.getPeso() + " kg") : "--");
+
+            if (imc > 0 && !Double.isNaN(imc) && !Double.isInfinite(imc)) {
+                tvImc.setText(String.format(Locale.getDefault(), "%.1f", imc));
+                tvCategoria.setText(ImcUtils.categoria(imc));
+            } else {
+                tvImc.setText("--");
+                tvCategoria.setText("--");
+            }
 
             aplicarEstadoImc(
                     imc,
@@ -217,6 +254,4 @@ public class HomeActivity extends AppCompatActivity {
             );
         });
     }
-
-
 }

@@ -4,5 +4,6 @@
         <item name="colorSecondary">@color/teal_200</item>
         <item name="android:windowBackground">@color/background_light</item>
         <item name="android:textColor">@color/text_primary_light</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
 </resources>

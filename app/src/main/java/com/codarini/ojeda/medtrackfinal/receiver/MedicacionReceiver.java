@@ -25,6 +25,7 @@ public class MedicacionReceiver extends BroadcastReceiver {
     @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (context == null || intent == null) return;
 
         NotificationUtils.createChannel(context);
 
@@ -40,7 +41,7 @@ public class MedicacionReceiver extends BroadcastReceiver {
         NotificationUtils.show(context, id, title, body);
 
         // Actualizar Firestore para sacar la medicación de "pendientes"
-        if (uid != null && docId != null) {
+        if (uid != null && !uid.isEmpty() && docId != null && !docId.isEmpty()) {
             Map<String, Object> upd = new HashMap<>();
             upd.put("pendiente", false);
 

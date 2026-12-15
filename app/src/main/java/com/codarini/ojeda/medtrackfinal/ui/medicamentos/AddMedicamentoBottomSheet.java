@@ -1,7 +1,13 @@
 package com.codarini.ojeda.medtrackfinal.ui.medicamentos;
 
+import android.Manifest;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -9,13 +15,18 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 
 import com.codarini.ojeda.medtrackfinal.R;
+import com.codarini.ojeda.medtrackfinal.utils.FirebaseErrorMapper;
 import com.codarini.ojeda.medtrackfinal.utils.MedicacionAlarmSheduler.MedicacionAlarmScheduler;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.Calendar;
@@ -25,8 +36,22 @@ import java.util.UUID;
 
 public class AddMedicamentoBottomSheet extends BottomSheetDialogFragment {
 
+    private static final String TAG = "AddMedicamentoSheet";
+    private static final String PREFS_NAME = "medtrack_prefs";
+    private static final String KEY_NOTIF_ASKED = "notif_permission_asked";
+
     private EditText etNombre, etForma, etConc, etUnidad, etDosis, etHora, etInstr;
     private Button btnGuardar;
+
+    private final ActivityResultLauncher<String> requestNotifPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
+                Context ctx = getContext();
+                if (!isGranted && ctx != null) {
+                    Toast.makeText(ctx,
+                            "Sin permiso de notificaciones no recibirás recordatorios. Podés activarlo luego en Ajustes.",
+                            Toast.LENGTH_LONG).show();
+                }
+            });
 
     @Nullable
     @Override
@@ -44,11 +69,39 @@ public class AddMedicamentoBottomSheet extends BottomSheetDialogFragment {
 
         btnGuardar.setOnClickListener(x -> guardar());
 
+        pedirPermisoNotificacionesSiCorresponde();
+
         return v;
     }
 
+    private void pedirPermisoNotificacionesSiCorresponde() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+        Context ctx = getContext();
+        if (ctx == null) return;
+
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (!prefs.getBoolean(KEY_NOTIF_ASKED, false)) {
+            prefs.edit().putBoolean(KEY_NOTIF_ASKED, true).apply();
+            requestNotifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+        }
+    }
+
     private void guardar() {
-        String uid = FirebaseAuth.getInstance().getCurrentUser().getUid();
+        Context ctx = getContext();
+        if (ctx == null) return;
+
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        if (currentUser == null) {
+            Toast.makeText(ctx, "Sesión expirada. Iniciá sesión nuevamente.", Toast.LENGTH_SHORT).show();
+            dismissAllowingStateLoss();
+            return;
+        }
+        String uid = currentUser.getUid();
 
         String nombre = etNombre.getText().toString().trim();
         String forma  = etForma.getText().toString().trim();
@@ -59,27 +112,56 @@ public class AddMedicamentoBottomSheet extends BottomSheetDialogFragment {
         String instr  = etInstr.getText().toString().trim();
 
         if (TextUtils.isEmpty(nombre) || TextUtils.isEmpty(hora)) {
-            Toast.makeText(requireContext(), "Nombre y hora son obligatorios", Toast.LENGTH_SHORT).show();
+            Toast.makeText(ctx, "Nombre y hora son obligatorios", Toast.LENGTH_SHORT).show();
             return;
         }
 
         Long programadaMillis = parseHoraDeHoyMillis(hora);
         if (programadaMillis == null) {
-            Toast.makeText(requireContext(), "Hora inválida. Usá HH:mm (ej 08:30)", Toast.LENGTH_SHORT).show();
+            Toast.makeText(ctx, "Hora inválida. Usá HH:mm (ej 08:30)", Toast.LENGTH_SHORT).show();
             return;
         }
         if (programadaMillis == -1L) {
-            Toast.makeText(requireContext(), "No podés programar un medicamento para una hora que ya pasó", Toast.LENGTH_LONG).show();
+            Toast.makeText(ctx, "No podés programar un medicamento para una hora que ya pasó", Toast.LENGTH_LONG).show();
             return;
         }
 
-        // Deshabilitar botón para evitar múltiples clics
+        Double conc = null;
+        if (!TextUtils.isEmpty(concS)) {
+            try {
+                conc = Double.parseDouble(concS.replace(",", "."));
+                if (conc <= 0) {
+                    etConc.setError("Ingresá un valor mayor a 0");
+                    etConc.requestFocus();
+                    return;
+                }
+            } catch (NumberFormatException e) {
+                etConc.setError("Número inválido");
+                etConc.requestFocus();
+                return;
+            }
+        }
+
+        Double dosis = null;
+        if (!TextUtils.isEmpty(dosisS)) {
+            try {
+                dosis = Double.parseDouble(dosisS.replace(",", "."));
+                if (dosis <= 0) {
+                    etDosis.setError("Ingresá un valor mayor a 0");
+                    etDosis.requestFocus();
+                    return;
+                }
+            } catch (NumberFormatException e) {
+                etDosis.setError("Número inválido");
+                etDosis.requestFocus();
+                return;
+            }
+        }
+
         btnGuardar.setEnabled(false);
 
-        Double conc = TextUtils.isEmpty(concS) ? null : Double.parseDouble(concS);
-        Double dosis = TextUtils.isEmpty(dosisS) ? null : Double.parseDouble(dosisS);
-
         String docId = UUID.randomUUID().toString();
+        final Context appContext = ctx.getApplicationContext();
 
         Map<String, Object> data = new HashMap<>();
         data.put("nombre", nombre);
@@ -99,14 +181,20 @@ public class AddMedicamentoBottomSheet extends BottomSheetDialogFragment {
                 .collection("medicaciones").document(docId)
                 .set(data)
                 .addOnSuccessListener(a -> {
-                    // Programar notificación con alarma EXACTA
-                    MedicacionAlarmScheduler.schedule(requireContext(), docId.hashCode(), hora, nombre, forma, uid, docId, programadaMillis);
-                    Toast.makeText(requireContext(), "Guardado", Toast.LENGTH_SHORT).show();
-                    dismiss();
+                    MedicacionAlarmScheduler.schedule(appContext, docId.hashCode(), hora, nombre, forma, uid, docId, programadaMillis);
+                    Toast.makeText(appContext, "Guardado", Toast.LENGTH_SHORT).show();
+                    if (isAdded()) {
+                        dismissAllowingStateLoss();
+                    }
                 })
                 .addOnFailureListener(e -> {
-                    btnGuardar.setEnabled(true);
-                    Toast.makeText(requireContext(), "Error al guardar", Toast.LENGTH_SHORT).show();
+                    Log.e(TAG, "Error al guardar medicamento", e);
+                    if (isAdded()) {
+                        btnGuardar.setEnabled(true);
+                    }
+                    Toast.makeText(appContext,
+                            FirebaseErrorMapper.mapFirestoreError(e, "Error al guardar el medicamento"),
+                            Toast.LENGTH_SHORT).show();
                 });
     }
 
@@ -115,8 +203,8 @@ public class AddMedicamentoBottomSheet extends BottomSheetDialogFragment {
             String[] parts = hhmm.split(":");
             if (parts.length != 2) return null;
 
-            int h = Integer.parseInt(parts[0]);
-            int m = Integer.parseInt(parts[1]);
+            int h = Integer.parseInt(parts[0].trim());
+            int m = Integer.parseInt(parts[1].trim());
             if (h < 0 || h > 23 || m < 0 || m > 59) return null;
 
             Calendar c = Calendar.getInstance();
@@ -125,10 +213,8 @@ public class AddMedicamentoBottomSheet extends BottomSheetDialogFragment {
             c.set(Calendar.SECOND, 0);
             c.set(Calendar.MILLISECOND, 0);
 
-            // Verificamos si la hora ingresada es menor a la hora actual del celular/emulador.
-            // Si es así, no permitimos crear el medicamento para el pasado (para hoy).
             if (c.getTimeInMillis() <= System.currentTimeMillis()) {
-                return -1L; // Usamos -1 como bandera de "hora en el pasado"
+                return -1L;
             }
 
             return c.getTimeInMillis();

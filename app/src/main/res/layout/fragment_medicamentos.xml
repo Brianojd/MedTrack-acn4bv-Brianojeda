@@ -27,7 +27,6 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
-    <!-- Agregamos nestedScrollingEnabled para que no choque con el Scroll principal de la pantalla -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv_medicamentos"
         android:layout_width="0dp"

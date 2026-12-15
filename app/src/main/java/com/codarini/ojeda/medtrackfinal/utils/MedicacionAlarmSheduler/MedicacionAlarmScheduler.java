@@ -5,6 +5,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.util.Log;
 
 import com.codarini.ojeda.medtrackfinal.receiver.MedicacionReceiver;
 import com.codarini.ojeda.medtrackfinal.utils.NotificationUtils.NotificationUtils;
@@ -13,6 +14,8 @@ import java.util.Calendar;
 import java.util.Locale;
 
 public class MedicacionAlarmScheduler {
+
+    private static final String TAG = "MedicacionAlarmSched";
 
     // Convierte "HH:mm" a Calendar (hoy, o mañana si ya pasó)
     private static Calendar nextTrigger(String horaHHmm) {
@@ -51,6 +54,7 @@ public class MedicacionAlarmScheduler {
     }
 
     public static void schedule(Context ctx, int notifId, String horaHHmm, String nombreMed, String extraInfo, String uid, String docId, long timeInMillis) {
+        if (ctx == null) return;
         NotificationUtils.createChannel(ctx);
 
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
@@ -58,23 +62,53 @@ public class MedicacionAlarmScheduler {
 
         String title = "Hora de tu medicación";
         String body = String.format(Locale.getDefault(),
-                "%s %s", nombreMed, (extraInfo != null ? ("- " + extraInfo) : "")).trim();
+                "%s %s",
+                nombreMed != null ? nombreMed : "",
+                (extraInfo != null && !extraInfo.isEmpty() ? ("- " + extraInfo) : "")).trim();
 
         PendingIntent pi = buildPI(ctx, notifId, title, body, uid, docId);
 
-        // Exacto (si el celu está en Doze, esto igual intenta ser exacto)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timeInMillis, pi);
-        } else {
-            am.setExact(AlarmManager.RTC_WAKEUP, timeInMillis, pi);
+        boolean canExact = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            canExact = am.canScheduleExactAlarms();
+        }
+
+        try {
+            if (canExact) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timeInMillis, pi);
+                } else {
+                    am.setExact(AlarmManager.RTC_WAKEUP, timeInMillis, pi);
+                }
+            } else {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timeInMillis, pi);
+                } else {
+                    am.set(AlarmManager.RTC_WAKEUP, timeInMillis, pi);
+                }
+            }
+        } catch (SecurityException se) {
+            Log.w(TAG, "Sin permiso para alarma exacta; usando alarma inexacta como fallback", se);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timeInMillis, pi);
+            } else {
+                am.set(AlarmManager.RTC_WAKEUP, timeInMillis, pi);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error programando alarma", e);
         }
     }
 
     public static void cancel(Context ctx, int notifId) {
-        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-        if (am == null) return;
+        if (ctx == null) return;
+        try {
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
 
-        PendingIntent pi = buildPI(ctx, notifId, "x", "x", "", "");
-        am.cancel(pi);
+            PendingIntent pi = buildPI(ctx, notifId, "x", "x", "", "");
+            am.cancel(pi);
+        } catch (Exception e) {
+            Log.e(TAG, "Error cancelando alarma", e);
+        }
     }
 }
