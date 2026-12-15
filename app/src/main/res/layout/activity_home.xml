@@ -35,7 +35,7 @@
             <!-- Cambiamos el height a wrap_content y quitamos constraints inferiores para que fluya -->
             <androidx.fragment.app.FragmentContainerView
                 android:id="@+id/fragment_medicamentos_container"
-                android:name="com.codarini.ojeda.parcial1.ui.medicamentos.MedicamentosFragment"
+                android:name="com.codarini.ojeda.medtrackfinal.ui.medicamentos.MedicamentosFragment"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"

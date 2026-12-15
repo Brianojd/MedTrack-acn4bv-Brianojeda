@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.codarini.ojeda.parcial1"
+    namespace = "com.codarini.ojeda.medtrackfinal"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.codarini.ojeda.parcial1"
+        applicationId = "com.codarini.ojeda.medtrackfinal"
         minSdk = 24
         targetSdk = 35
         versionCode = 1

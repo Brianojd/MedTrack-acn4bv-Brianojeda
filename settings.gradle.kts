@@ -19,6 +19,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Parcial1"
+rootProject.name = "medtrack-final-Brianojeda"
 include(":app")
  
